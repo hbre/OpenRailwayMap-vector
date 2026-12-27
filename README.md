@@ -1,5 +1,5 @@
 > [!NOTE]
-> **This is a modified, unofficial fork which maintains Docker images of OpenRailwayMap for networks behind an HTTP proxy, without external requests by default.**
+> **This is a modified, unofficial fork which maintains Docker images of OpenRailwayMap without external requests by default, optionally behind an HTTP proxy.**
 >
 > ```shell
 > docker pull hbre/openrailwaymap-proxy:latest

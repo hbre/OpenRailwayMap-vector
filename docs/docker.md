@@ -1,6 +1,6 @@
 # Running OpenRailwayMap with Docker
 
-Use this to run your own OpenRailwayMap from the prebuilt images, for example on a server which only has access to the internet through an HTTP proxy.
+Use this to run your own OpenRailwayMap from the prebuilt images, optionally behind an HTTP proxy.
 
 By default, nothing external is requested. The browser only connects to your server, and the containers do not connect to anything. Every external resource (background map, hill shade, historical data, images) has to be configured explicitly.
 
@@ -46,9 +46,9 @@ docker compose logs -f import
 
 The first start downloads and imports the data. The map is empty until the import has finished. The data is stored in the volume `db-data`, later starts do not import it again.
 
-## HTTP proxy
+## HTTP proxy (optional)
 
-Set the proxy in `.env`:
+If the server only has access to the internet through a proxy, set it in `.env`:
 
 ```shell
 HTTP_PROXY=http://proxy.example.com:3128
