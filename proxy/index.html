@@ -29,6 +29,7 @@
     import * as maplibregl from './js/maplibre-gl-6.23.0/maplibre-gl.mjs';
     window.maplibregl = maplibregl;
   </script>
+  <script src="config.js"></script>
   <script src="js/ui.js" defer></script>
 
   <title>OpenRailwayMap</title>
@@ -117,41 +118,22 @@
       </div>
       <div class="modal-body" id="configure-general-body">
         <form>
-          <div class="mb-4">
+          <div class="mb-4" data-requires="basemapUrl">
             <label for="backgroundSaturation" class="form-label">Background map saturation</label>
             <input type="range" min="0.0" max="1.0" step="0.05" class="form-range" id="backgroundSaturation" onchange="updateConfiguration('backgroundSaturation', parseFloat(this.value)); updateBackgroundMapContainer();">
             <small class="form-text">
               Control the saturation of the background map. The smallest value makes the map grayscale, while the largest value makes the map full color.
             </small>
           </div>
-          <div class="mb-4">
+          <div class="mb-4" data-requires="basemapUrl">
             <label for="backgroundOpacity" class="form-label">Background map opacity</label>
             <input type="range" min="0.0" max="1.0" step="0.05" class="form-range" id="backgroundOpacity" onchange="updateConfiguration('backgroundOpacity', parseFloat(this.value)); updateBackgroundMapContainer();">
             <small class="form-text">
               Control the opacity of the background map. The smallest value makes the map transparent, while the largest value makes the map opaque.
             </small>
           </div>
-          <div class="mb-4">
-            <label for="backgroundUrl" class="form-label">Background map tile URL</label>
-            <div class="mb-1">
-              <div class="form-check form-check-inline">
-                <input class="form-check-input" type="radio" name="backgroundType" id="backgroundTypeRaster" value="raster" checked onchange="updateConfiguration('backgroundType', 'raster'); updateBackgroundMapStyle();">
-                <label class="form-check-label" for="backgroundTypeRaster">Raster</label>
-              </div>
-              <div class="form-check form-check-inline">
-                <input class="form-check-input" type="radio" name="backgroundType" id="backgroundTypeVector" value="vector" onchange="updateConfiguration('backgroundType', 'vector'); updateBackgroundMapStyle();">
-                <label class="form-check-label" for="backgroundTypeVector">Vector</label>
-              </div>
-            </div>
-            <input type="url" required class="form-control" id="backgroundUrl" onchange="updateConfiguration('backgroundUrl', this.value); updateBackgroundMapStyle();">
-            <small class="form-text">
-              The tile URL for the background map.<br>
-              Raster tiles: A URL serving raster tiles. See <a href="https://wiki.openstreetmap.org/wiki/Raster_tile_providers" target="_blank">the wiki</a> for a list of raster tile providers, for example <code>https://tile.openstreetmap.org/{z}/{x}/{y}.png</code>.<br>
-              Vector tiles: A URL specifying a vector style. See <a href="https://wiki.openstreetmap.org/wiki/Vector_tiles#Providers" target="_blank">the wiki</a> for a list of vector tile providers, for example <code>https://tiles-eu.stadiamaps.com/styles/alidade_smooth.json?api_key=REGISTER_FOR_API_KEY</code> (<a href="https://client.stadiamaps.com/accounts/login/?next=/dashboard/" target="_blank">registration is required for Stadia Maps</a> to get an API key).
-            </small>
-          </div>
-          <div class="mb-4">
-            <label for="backgroundUrl" class="form-label">Background hill shade</label>
+          <div class="mb-4" data-requires="hillshadeUrl">
+            <label class="form-label">Background hill shade</label>
             <div class="mb-1">
               <div class="form-check form-check-inline">
                 <input class="form-check-input" type="radio" name="backgroundHillShade" id="backgroundHillShadeDisabled" value="disabled" checked onchange="enableHillShade()">
@@ -213,7 +195,7 @@
                 <input class="form-check-input" type="radio" name="historical-infrastructure" id="historicalInfrastructureNone" value="none" checked onchange="onHistoricalInfrastructureChange('none');">
                 <label class="form-check-label" for="historicalInfrastructureNone">None</label>
               </div>
-              <div class="form-check form-check-inline">
+              <div class="form-check form-check-inline" data-requires="openHistoricalMapUrl">
                 <input class="form-check-input" type="radio" name="historical-infrastructure" id="historicalInfrastructureOpenHistoricalMap" value="openhistoricalmap" onchange="onHistoricalInfrastructureChange('openhistoricalmap');">
                 <label class="form-check-label" for="historicalInfrastructureOpenHistoricalMap">OpenHistoricalMap</label>
               </div>
@@ -227,7 +209,7 @@
               <b>Note:</b> Tagging non-existing features in OpenStreetMap like demolished railways is <a target="_blank" href="https://wiki.openstreetmap.org/wiki/Demolished_railways">discouraged</a>. It is encouraged instead to use <a href="https://www.openhistoricalmap.org/" target="_blank">the OpenHistoricalMap</a> to create and maintain historical data.
             </small>
           </div>
-          <div class="mb-4">
+          <div class="mb-4" data-requires="externalLinks">
             <label class="form-label">Editor</label>
             <div>
               <div class="form-check form-check-inline">

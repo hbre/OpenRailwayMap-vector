@@ -51,6 +51,7 @@ RUN --mount=type=bind,source=symbols,target=symbols \
 FROM nginx:1-alpine@sha256:0563c36f94a6d3ec3584161b77859f740f7e20b4853f52c796a864ce6908e8ea
 
 COPY proxy/script/with-news-hash.sh /with-news-hash.sh
+COPY proxy/script/16-external-resources.envsh /docker-entrypoint.d/16-external-resources.envsh
 COPY proxy/proxy.conf.template /etc/nginx/templates/proxy.conf.template
 COPY proxy/error /etc/nginx/internal/error
 COPY proxy/manifest.json /etc/nginx/public/manifest.json
@@ -74,6 +75,23 @@ COPY --from=build-taginfo \
 
 COPY --from=build-preset \
   /build/preset.zip /etc/nginx/public/preset.zip
+
+# No external resources by default
+ENV PUBLIC_PROTOCOL=http \
+  PUBLIC_HOST=localhost:8000 \
+  TILES_UPSTREAM=martin:3000 \
+  API_UPSTREAM=api:5000 \
+  NGINX_CACHE_TTL=3600 \
+  CLIENT_CACHE_TTL_ASSETS_FRESH=0 \
+  CLIENT_CACHE_TTL_ASSETS_STALE=0 \
+  CLIENT_CACHE_TTL_API_FRESH=0 \
+  CLIENT_CACHE_TTL_API_STALE=0 \
+  CLIENT_CACHE_TTL_TILES_FRESH=0 \
+  CLIENT_CACHE_TTL_TILES_STALE=0 \
+  CLIENT_CACHE_TTL_NOT_FOUND=0
+
+HEALTHCHECK --interval=5s --timeout=3s --start-period=10s \
+  CMD ["wget", "-q", "-Y", "off", "-O", "/dev/null", "http://127.0.0.1:8000/config.js"]
 
 ENTRYPOINT ["/with-news-hash.sh"]
 CMD ["nginx", "-g", "daemon off;"]

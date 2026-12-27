@@ -726,7 +726,7 @@ body {
   width: 1.4rem;
   margin-right: 0.5rem;
 }
-.maplibregl-popup-content a.popup-image-link {
+.maplibregl-popup-content .popup-image-link {
   position: relative;
   display: block;
 }

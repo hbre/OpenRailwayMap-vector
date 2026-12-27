@@ -13,8 +13,7 @@ info:
   version: current
 
 servers:
-  - url: https://openrailwaymap.app
-  - url: http://localhost:8000
+  - url: /
 
 tags:
   - name: search

@@ -1,0 +1,100 @@
+#!/bin/sh
+# Sourced by the nginx image entrypoint, before the configuration templates are processed.
+#
+# Generates /config.js and the Content-Security-Policy from the environment variables which configure external resources.
+# If no external resources are configured, the browser is only allowed to connect to this server.
+
+orm_error() {
+  echo "16-external-resources: error: $1" >&2
+  exit 1
+}
+
+# Usage: orm_url NAME VALUE. Only allows characters which are safe in the nginx configuration and in Javascript.
+orm_url() {
+  if [ -n "$2" ]; then
+    printf '%s\n' "$2" | grep -Eqx "https?://[A-Za-z0-9.-]+(:[0-9]+)?(/[][A-Za-z0-9._~:/?#@!&()*+,=%{}-]*)?" \
+      && [ "$(printf '%s\n' "$2" | wc -l)" -eq 1 ] \
+      || orm_error "$1 is not a valid http(s) URL: $2"
+  fi
+}
+
+orm_origin() {
+  printf '%s' "$1" | sed -E 's#^(https?://[^/]+).*$#\1#'
+}
+
+orm_json() {
+  printf '"%s"' "$(printf '%s' "$1" | tr -d '\r\n' | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' -e 's/</\\u003c/g')"
+}
+
+# The entrypoint fails on unset variables
+: "${BASEMAP_URL:=}" "${BASEMAP_ATTRIBUTION:=}" "${BASEMAP_EXTRA_ORIGINS:=}" "${HILLSHADE_URL:=}"
+: "${OPENHISTORICALMAP_URL:=}" "${WIKIMEDIA_THUMBNAIL_URL:=}" "${VALID_REFERERS:=}"
+
+orm_url BASEMAP_URL "$BASEMAP_URL"
+orm_url HILLSHADE_URL "$HILLSHADE_URL"
+orm_url OPENHISTORICALMAP_URL "$OPENHISTORICALMAP_URL"
+orm_url WIKIMEDIA_THUMBNAIL_URL "$WIKIMEDIA_THUMBNAIL_URL"
+
+case "${BASEMAP_TYPE:=raster}" in
+  raster|vector) ;;
+  *) orm_error "BASEMAP_TYPE must be 'raster' or 'vector': $BASEMAP_TYPE" ;;
+esac
+
+case "${EXTERNAL_LINKS:=false}" in
+  true|false) ;;
+  *) orm_error "EXTERNAL_LINKS must be 'true' or 'false': $EXTERNAL_LINKS" ;;
+esac
+
+if [ -n "$BASEMAP_URL" ] && [ -z "$BASEMAP_ATTRIBUTION" ]; then
+  echo "16-external-resources: warning: BASEMAP_URL is set without BASEMAP_ATTRIBUTION, most tile providers require attribution" >&2
+fi
+
+# Origins the browser may load map resources from
+ORM_ORIGINS=""
+for orm_resource in "$BASEMAP_URL" "$HILLSHADE_URL" "$OPENHISTORICALMAP_URL"; do
+  [ -z "$orm_resource" ] || ORM_ORIGINS="$ORM_ORIGINS $(orm_origin "$orm_resource")"
+done
+# Vector styles may refer to tiles, fonts and icons on other hosts
+set -f
+for orm_resource in $BASEMAP_EXTRA_ORIGINS; do
+  orm_url BASEMAP_EXTRA_ORIGINS "$orm_resource"
+  ORM_ORIGINS="$ORM_ORIGINS $(orm_origin "$orm_resource")"
+done
+set +f
+
+# The tile server returns absolute URLs based on the public host
+ORM_CONNECT="'self' ${PUBLIC_PROTOCOL}://${PUBLIC_HOST} data: blob:$ORM_ORIGINS"
+ORM_IMAGES="'self' data: blob:$ORM_ORIGINS"
+if [ -n "$WIKIMEDIA_THUMBNAIL_URL" ]; then
+  ORM_IMAGES="$ORM_IMAGES $(orm_origin "$WIKIMEDIA_THUMBNAIL_URL")"
+fi
+if [ "$EXTERNAL_LINKS" = "true" ]; then
+  # JOSM remote control, on the computer of the user
+  ORM_CONNECT="$ORM_CONNECT http://localhost:8111"
+fi
+
+export CONTENT_SECURITY_POLICY="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; img-src $ORM_IMAGES; connect-src $ORM_CONNECT; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'"
+
+# Tiles are only served to pages on the public host, unless configured otherwise
+if [ -z "$VALID_REFERERS" ]; then
+  VALID_REFERERS="none blocked server_names 127.0.0.1"
+  case "${PUBLIC_HOST%%:*}" in
+    # Already included, nginx does not accept duplicates
+    localhost|127.0.0.1) ;;
+    *) VALID_REFERERS="$VALID_REFERERS ${PUBLIC_HOST%%:*}" ;;
+  esac
+fi
+export VALID_REFERERS
+
+cat > /etc/nginx/public/config.js <<CONFIG
+window.openrailwaymapDeployment = {
+  basemapUrl: $(orm_json "$BASEMAP_URL"),
+  basemapType: $(orm_json "$BASEMAP_TYPE"),
+  basemapAttribution: $(orm_json "$BASEMAP_ATTRIBUTION"),
+  hillshadeUrl: $(orm_json "$HILLSHADE_URL"),
+  openHistoricalMapUrl: $(orm_json "$OPENHISTORICALMAP_URL"),
+  externalLinks: $EXTERNAL_LINKS,
+};
+CONFIG
+
+echo "16-external-resources: allowed external origins:${ORM_ORIGINS:- none}${WIKIMEDIA_THUMBNAIL_URL:+ $(orm_origin "$WIKIMEDIA_THUMBNAIL_URL") (images)}"

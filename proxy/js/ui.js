@@ -1,3 +1,14 @@
+// Deployment configuration, generated from environment variables when the proxy container starts (see /config.js).
+// External resources are only used when they are configured, by default nothing external is requested.
+const deployment = window.openrailwaymapDeployment ?? {};
+
+// Remove user interface elements which need an external resource that is not configured
+document.querySelectorAll('[data-requires]').forEach(element => {
+  if (!deployment[element.dataset.requires]) {
+    element.remove();
+  }
+});
+
 const searchBackdrop = document.getElementById('search-backdrop');
 const searchFacilitiesTab = document.getElementById('search-facilities-tab');
 const searchMilestonesTab = document.getElementById('search-milestones-tab');
@@ -13,9 +24,6 @@ const configureGeneralBody = document.getElementById('configure-general-body');
 const configureStandardBody = document.getElementById('configure-standard-body');
 const backgroundSaturationControl = document.getElementById('backgroundSaturation');
 const backgroundOpacityControl = document.getElementById('backgroundOpacity');
-const backgroundTypeRasterControl = document.getElementById('backgroundTypeRaster');
-const backgroundTypeVectorControl = document.getElementById('backgroundTypeVector');
-const backgroundUrlControl = document.getElementById('backgroundUrl');
 const backgroundHillShadeDisabledControl = document.getElementById('backgroundHillShadeDisabled');
 const backgroundHillShadeEnabledControl = document.getElementById('backgroundHillShadeEnabled');
 const stationLabelNameControl = document.getElementById('stationLabelName');
@@ -291,19 +299,18 @@ function showConfiguration(tab) {
     configureStandard();
   }
 
-  backgroundSaturationControl.value = configuration.backgroundSaturation ?? defaultConfiguration.backgroundSaturation;
-  backgroundOpacityControl.value = configuration.backgroundOpacity ?? defaultConfiguration.backgroundOpacity;
-  if ((configuration.backgroundType ?? defaultConfiguration.backgroundType) === 'raster') {
-    backgroundTypeRasterControl.checked = true;
-  } else {
-    backgroundTypeVectorControl.checked = true;
+  // Controls for external resources only exist if the resource is configured
+  if (deployment.basemapUrl) {
+    backgroundSaturationControl.value = configuration.backgroundSaturation ?? defaultConfiguration.backgroundSaturation;
+    backgroundOpacityControl.value = configuration.backgroundOpacity ?? defaultConfiguration.backgroundOpacity;
   }
-  backgroundUrlControl.value = configuration.backgroundUrl ?? defaultConfiguration.backgroundUrl;
 
-  if (configuration.backgroundHillShade ?? defaultConfiguration.backgroundHillShade) {
-    backgroundHillShadeEnabledControl.checked = true
-  } else {
-    backgroundHillShadeDisabledControl.checked = true
+  if (deployment.hillshadeUrl) {
+    if (configuration.backgroundHillShade ?? defaultConfiguration.backgroundHillShade) {
+      backgroundHillShadeEnabledControl.checked = true
+    } else {
+      backgroundHillShadeDisabledControl.checked = true
+    }
   }
 
   const theme = configuration.theme ?? defaultConfiguration.theme;
@@ -333,11 +340,13 @@ function showConfiguration(tab) {
     historicalInfrastructureOpenStreetMapControl.checked = true;
   }
 
-  const editor = configuration.editor ?? defaultConfiguration.editor;
-  if (editor === 'josm') {
-    editorJOSMControl.checked = true;
-  } else {
-    editorIDControl.checked = true;
+  if (deployment.externalLinks) {
+    const editor = configuration.editor ?? defaultConfiguration.editor;
+    if (editor === 'josm') {
+      editorJOSMControl.checked = true;
+    } else {
+      editorIDControl.checked = true;
+    }
   }
 
   const stationLowZoomLabel = configuration.stationLowZoomLabel ?? defaultConfiguration.stationLowZoomLabel
@@ -1093,6 +1102,22 @@ function migrateConfiguration(localStorage, configuration) {
     storeConfiguration(localStorage, configuration);
   }
 
+  // The background map is configured by the deployment, never by the user.
+  if (configuration.backgroundUrl || configuration.backgroundType) {
+    console.info('Removing user configured background map', configuration.backgroundUrl);
+    delete configuration.backgroundUrl;
+    delete configuration.backgroundType;
+    storeConfiguration(localStorage, configuration);
+  }
+
+  // Ignore stored preferences for external resources which are not available
+  if (!deployment.openHistoricalMapUrl && configuration.historicalInfrastructure === 'openhistoricalmap') {
+    delete configuration.historicalInfrastructure;
+  }
+  if (!deployment.hillshadeUrl) {
+    delete configuration.backgroundHillShade;
+  }
+
   return configuration;
 }
 
@@ -1115,7 +1140,14 @@ function clamp(value, min, max) {
 }
 
 function buildBackgroundMapStyle() {
-  if ((configuration.backgroundType ?? defaultConfiguration.backgroundType) === 'raster') {
+  if (!deployment.basemapUrl) {
+    return {
+      name: 'Empty background map',
+      version: 8,
+      layers: [],
+      sources: {},
+    };
+  } else if (deployment.basemapType !== 'vector') {
     return {
       name: 'Background map',
       version: 8,
@@ -1130,19 +1162,15 @@ function buildBackgroundMapStyle() {
         background_map: {
           type: 'raster',
           tiles: [
-            configuration.backgroundUrl ?? defaultConfiguration.backgroundUrl,
+            deployment.basemapUrl,
           ],
           tileSize: 256,
         },
       },
     };
   } else {
-    return configuration.backgroundUrl ?? defaultConfiguration.backgroundUrl;
+    return deployment.basemapUrl;
   }
-}
-
-function updateBackgroundMapStyle() {
-  backgroundMap.setStyle(buildBackgroundMapStyle());
 }
 
 function enableHillShade() {
@@ -1514,10 +1542,8 @@ const defaultConfiguration = {
   backgroundSaturation: 0.0,
   backgroundOpacity: 0.35,
   backgroundHillShade: false,
-  backgroundType: 'raster',
-  backgroundUrl: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
   theme: 'system',
-  historicalInfrastructure: 'openhistoricalmap',
+  historicalInfrastructure: deployment.openHistoricalMapUrl ? 'openhistoricalmap' : 'none',
   futureInfrastructure: 'construction-proposed',
   editor: 'id',
   view: {},
@@ -1557,6 +1583,8 @@ const map = new maplibregl.Map({
   validateStyle: false,
   transformStyle: (previous, next) => {
     const language = configuredLanguage();
+    configureExternalSource(next, 'openhistoricalmap', deployment.openHistoricalMapUrl)
+    configureExternalSource(next, 'dem', deployment.hillshadeUrl)
     rewriteStylePathsToOrigin(next)
     addLanguageToSupportedSources(next, language)
     return next;
@@ -1603,6 +1631,16 @@ function onPageParametersChange() {
   if (window.location.hash !== updatedHash) {
     const location = window.location.href.replace(/(#.+)?$/, updatedHash);
     window.history.replaceState(window.history.state, null, location);
+  }
+}
+
+// Set the tile URL of an external source, or remove the source and its layers if the source is not configured
+function configureExternalSource(style, sourceId, url) {
+  if (url) {
+    style.sources[sourceId].tiles = [url];
+  } else {
+    delete style.sources[sourceId];
+    style.layers = style.layers.filter(layer => layer.source !== sourceId);
   }
 }
 
@@ -2856,7 +2894,9 @@ map.addControl(styleControl);
 map.addControl(languageControl);
 map.addControl(navigationControl);
 map.addControl(geolocateControl);
-map.addControl(new EditControl());
+if (deployment.externalLinks) {
+  map.addControl(new EditControl());
+}
 map.addControl(new ConfigurationControl());
 
 const searchControl = new SearchControl()
@@ -2868,6 +2908,9 @@ const attributionOptions = {
   compact: true,
   // The field below may be mutated to dynamically add the data freshness information to the existing control
   customAttribution: '<a href="https://maplibre.org/" target="_blank">MapLibre</a> | <a href="https://github.com/hiddewie/OpenRailwayMap-vector" target="_blank">&copy; OpenRailwayMap contributors</a> | <a href="https://www.openstreetmap.org/about" target="_blank">&copy; OpenStreetMap contributors</a>',
+}
+if (deployment.basemapUrl && deployment.basemapAttribution) {
+  attributionOptions.customAttribution = `${attributionOptions.customAttribution} | ${deployment.basemapAttribution}`;
 }
 const attributionControl = new maplibregl.AttributionControl(attributionOptions)
 map.addControl(attributionControl, 'bottom-right');
@@ -3125,6 +3168,10 @@ function popupContent(feature, abortController) {
         const osmIdContent = createDomElement('code', undefined, osmIdButton);
         osmIdContent.innerText = id;
 
+        if (!deployment.externalLinks) {
+          return;
+        }
+
         const osmIdLink = createDomElement('a', 'btn btn-outline-primary', osmIdContainer);
         osmIdLink.title = 'View source'
         osmIdLink.href = featureCatalog.featureLinks.view.replace('{osm_type}', type).replace('{osm_id}', id).replace('{date}', String(selectedDate))
@@ -3146,12 +3193,14 @@ function popupContent(feature, abortController) {
       })
 
       // Images are not output as properties
-      if (images || properties.image) {
+      const thumbnails = (images ?? []).filter(image => image.thumbnail_url);
+      // The image property may contain any URL, so it is only linked and never loaded automatically
+      const imageLink = deployment.externalLinks && properties.image;
+      if (thumbnails.length > 0 || imageLink) {
         const popupImageContainer = createDomElement('p', undefined, popupContainer);
 
-        (images ?? []).forEach(image => {
-          const popupImageLink = createDomElement('a', 'popup-image-link', popupImageContainer)
-          popupImageLink.target = '_blank'
+        thumbnails.forEach(image => {
+          const popupImageLink = createDomElement(deployment.externalLinks ? 'a' : 'span', 'popup-image-link', popupImageContainer)
 
           const popupImage = createDomElement('img', 'popup-image', popupImageLink);
           if (image.width && image.height) {
@@ -3167,7 +3216,10 @@ function popupContent(feature, abortController) {
           popupImage.title = image.description
           popupImage.alt = image.description
 
-          popupImageLink.href = image.view_url
+          if (deployment.externalLinks) {
+            popupImageLink.href = image.view_url
+            popupImageLink.target = '_blank'
+          }
           popupImageLink.title = image.description
 
           if (image.license || image.attribution) {
@@ -3195,18 +3247,12 @@ function popupContent(feature, abortController) {
           }
         })
 
-        if (properties.image) {
+        if (imageLink) {
           const popupImageLink = createDomElement('a', undefined, popupImageContainer);
-          popupImageLink.href = properties.image
+          popupImageLink.href = imageLink
           popupImageLink.target = '_blank'
-          popupImageLink.title = `Image: ${properties.image}`
-
-          const popupImage = createDomElement('img', 'popup-image', popupImageLink);
-          popupImage.src = properties.image
-          popupImage.title = properties.image
-          popupImage.alt = `Image: ${properties.image}`
-          popupImage.style.display = 'none' // Do not display images that cannot load
-          popupImage.onload = () => popupImage.style.display = 'block'
+          popupImageLink.title = `Image: ${imageLink}`
+          popupImageLink.innerText = 'Image'
         }
       }
 
@@ -3239,7 +3285,7 @@ function popupContent(feature, abortController) {
                   const popupValueKey = createDomElement('span', 'fw-bold', popupValue);
                   popupValueKey.innerText = `${key} `;
                 }
-                if (link) {
+                if (link && (deployment.externalLinks || !/^https?:/.test(link))) {
                   const popupValueBody = createDomElement('span', undefined, popupValue);
                   const popupValueLink = createDomElement('a', undefined, popupValueBody);
                   popupValueLink.href = link.replace('%s', () => encodeURIComponent(String(value)))

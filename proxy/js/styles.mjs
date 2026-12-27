@@ -712,15 +712,15 @@ const sources = {
   },
   openhistoricalmap: {
     type: 'vector',
-    tiles: ['https://vtiles.openhistoricalmap.org/maps/osm/{z}/{x}/{y}.pbf'],
+    // External source. The user interface sets the tile URL if it is configured, and removes the source otherwise.
+    tiles: [],
     attribution: '<a target="_blank" href="https://www.openhistoricalmap.org/">OpenHistoricalMap</a>',
   },
   dem: {
     type: 'raster-dem',
-    tiles: [
-      // See https://github.com/mapterhorn/mapterhorn
-      'https://tiles.mapterhorn.com/{z}/{x}/{y}.webp'
-    ],
+    // External source. The user interface sets the tile URL if it is configured, and removes the source otherwise.
+    // See https://github.com/mapterhorn/mapterhorn
+    tiles: [],
     attribution: '<a href="https://mapterhorn.com/attribution">© Mapterhorn</a>',
     encoding: 'terrarium',
     tileSize: 512,
