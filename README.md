@@ -1,3 +1,12 @@
+> [!NOTE]
+> **This is a modified, unofficial fork which maintains Docker images of OpenRailwayMap for networks behind an HTTP proxy, without external requests by default.**
+>
+> ```shell
+> docker pull hbre/openrailwaymap-proxy:latest
+> ```
+>
+> Setup: [Docker docs](docs/docker.md). Issues with the images belong here, everything else about OpenRailwayMap belongs to [upstream](https://github.com/hiddewie/OpenRailwayMap-vector). The rest of this README is from upstream. The [deployment documentation](deployment/README.md) describes the public instance of upstream, not these images.
+
 # OpenRailwayMap Vector Map Styles
 
 This repository contains the visualization of railway infrastructure, speed limits, train protection, electrification and railway gauges using vector-based tiles and a web-based user interface. 

@@ -14,12 +14,18 @@ echo "$GITHUB_TOKEN" | docker login ghcr.io -u USERNAME --password-stdin
 ```
 with `USERNAME` replaced with your Github username and your personal Github token stored in the environment variable `GITHUB_TOKEN`.
 
+The file `compose.yaml` runs the prebuilt images. Add `compose.dev.yaml` to build the images from source, and to run the tests:
+```shell
+export COMPOSE_FILE=compose.yaml:compose.dev.yaml
+```
+All commands below expect this environment variable.
+
 Start the services with:
 ```shell
 docker compose up --build --watch db import martin proxy api
 ```
 
-The command will start the database (service `db`), run the data import (service `import`), start the tile server Martin (service `martin`), start the API (service `api`) and the web server (service `proxy`). The import can take a few minutes depending on the amount of data to be imported.
+The command will start the database (service `db`), run the data import (service `import`), start the tile server Martin (service `martin`), start the API (service `api`) and the web server (service `proxy`). The import can take a few minutes depending on the amount of data to be imported. Existing data is not imported again, unless the `import` command is run.
 
 Docker Compose will automatically rebuild and restart the `martin` and `proxy` containers if relevant files are modified.
 
@@ -63,10 +69,15 @@ SSL is supported by generating a trusted certificate, and installing it in the p
   ```shell
   mkcert localhost
   ```
-- Create a file `compose.override.yaml` with 
+- Create a file `compose.override.yaml`, and add it to `COMPOSE_FILE`, with 
   ```yaml
   services:
     proxy:
+      ports:
+        - '443:443'
+      environment:
+        PUBLIC_PROTOCOL: https
+        PUBLIC_HOST: localhost
       volumes:
         - './localhost.pem:/etc/nginx/ssl/certificate.pem'
         - './localhost-key.pem:/etc/nginx/ssl/key.pem'
@@ -78,7 +89,7 @@ SSL is supported by generating a trusted certificate, and installing it in the p
 
 The OpenRailwayMap is available on https://localhost, with SSL enabled and without browser warnings. 
 
-You can modify the TLS port 443 to port 8443 [in the Compose configuration](./compose.yaml), if you want the container to start without privileges, for example using Podman.
+You can modify the TLS port 443 to port 8443 in `compose.override.yaml`, if you want the container to start without privileges, for example using Podman.
 
 ### Podman
 
@@ -133,7 +144,13 @@ Run the UI tests:
 ```shell
 cd proxy/test/ui
 npm ci
-npx cypress run
+npx cypress run --spec cypress/e2e/external-requests.cy.js
+```
+
+The other tests use the date selection, which requires a configured `OPENHISTORICALMAP_URL`. Restart the proxy with a URL that is not external, and run the tests:
+```shell
+OPENHISTORICALMAP_URL='http://localhost:8000/openhistoricalmap/{z}/{x}/{y}.pbf' docker compose up --no-deps -d proxy
+npx cypress run --spec cypress/e2e/home.cy.js
 ```
 
 Run the tests in interactive mode with:
