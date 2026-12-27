@@ -3,7 +3,7 @@
 # directory, so the images are tested and built with the latest version of the tag.
 # The Dockerfiles in the repository keep the digests of upstream, to prevent merge conflicts.
 #
-# Other base images (PostGIS, Martin) are not changed, these are updated manually.
+# PostgreSQL is not pinned in its Dockerfile. Martin is not changed, it is updated manually.
 set -euo pipefail
 
 images='nginx|python|debian|node'

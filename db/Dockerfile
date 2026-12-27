@@ -1,8 +1,11 @@
-# This image is a replacement for postgis/postgis, until issue https://github.com/postgis/docker-postgis/issues/216 is resolved.
-# See .github/workflows/build-postgis.yml for the workflow that builds the image.
-FROM ghcr.io/hiddewie/postgis:19rc1-3.7-alpine
+# PostGIS is installed from the PostgreSQL package repository, which is configured in the base image.
+# These packages are available for both amd64 and arm64, unlike the image postgis/postgis.
+FROM postgres:19-trixie
 
-USER root
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends "postgresql-$PG_MAJOR-postgis-3" \
+  && rm -rf /var/lib/apt/lists/*
+
 RUN mkdir -p /data/postgresql && chown postgres:postgres /data/postgresql
 USER postgres
 

@@ -16,7 +16,7 @@ The images are built for `linux/amd64` and `linux/arm64`:
 
 The same images are available on GHCR as `ghcr.io/hbre/openrailwaymap-<image>`.
 
-- `latest` follows the `main` branch. It is rebuilt every Monday with the latest nginx, Python and Debian base images and packages, and only published if the tests succeed. The versions of PostgreSQL, PostGIS and Martin are fixed.
+- `latest` follows the `main` branch. It is rebuilt every Monday with the latest nginx, Python, Debian and PostgreSQL 19 base images and packages, including PostGIS 3, and only published if the tests succeed. The version of Martin is fixed.
 - `2026.12.0` and `2026.12` are releases. Set `ORM_VERSION` to pin a version.
 
 ## Quick start
