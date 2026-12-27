@@ -1,4 +1,4 @@
-# Runs OpenRailwayMap from prebuilt images. See DEPLOYMENT.md.
+# Runs OpenRailwayMap from prebuilt images. See docs/docker.md.
 #
 # Configuration is read from the file .env, see .env.example for all variables.
 # External resources are disabled unless they are configured.

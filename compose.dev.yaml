@@ -23,8 +23,6 @@ services:
       context: .
       dockerfile: import/Dockerfile
       target: test
-    profiles:
-      - test
 
   data:
     image: openrailwaymap-data
@@ -33,8 +31,6 @@ services:
     command:
       - 'sleep'
       - 'inf'
-    profiles:
-      - data
 
   martin:
     build:
@@ -75,8 +71,6 @@ services:
     ]
     networks:
       - internal
-    profiles:
-      - test
 
   api:
     build:
@@ -104,12 +98,8 @@ services:
     ]
     networks:
       - internal
-    profiles:
-      - test
 
   feature-test:
     build:
       context: features
       dockerfile: test/Dockerfile
-    profiles:
-      - test

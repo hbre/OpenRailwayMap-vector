@@ -4,6 +4,29 @@ HTTP 200
 Content-Type: text/html
 [Asserts]
 body contains "<title>OpenRailwayMap</title>"
+header "X-DNS-Prefetch-Control" == "off"
+# Without configuration, only this server is allowed
+header "Content-Security-Policy" contains "default-src 'self';"
+header "Content-Security-Policy" contains "img-src 'self' data: blob:;"
+header "Content-Security-Policy" contains "connect-src 'self' http://localhost:8000 data: blob:;"
+header "Content-Security-Policy" not contains "https://"
+
+# Deployment configuration, no external resources by default
+GET {{base_url}}/config.js
+HTTP 200
+[Asserts]
+header "Content-Type" contains "javascript"
+header "Cache-Control" == "no-cache"
+header "Content-Security-Policy" contains "default-src 'self';"
+body contains "basemapUrl: \"\""
+body contains "hillshadeUrl: \"\""
+body contains "openHistoricalMapUrl: \"\""
+body contains "externalLinks: false"
+
+# Tiles are refused for pages on other hosts
+GET {{base_url}}/railway_signals
+Referer: https://example.com/
+HTTP 403
 
 # News
 GET {{base_url}}/news.html
@@ -152,6 +175,8 @@ Content-Type: application/json
 [Asserts]
 jsonpath "$.version" == 8
 jsonpath "$.name" == "OpenRailwayMap"
+jsonpath "$.sources.openhistoricalmap.tiles" count == 0
+jsonpath "$.sources.dem.tiles" count == 0
 
 # Legend data
 GET {{base_url}}/legend.json

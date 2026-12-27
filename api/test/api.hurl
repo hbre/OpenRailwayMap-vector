@@ -558,6 +558,8 @@ jsonpath "$.properties.localized_name" == "Berlin Alexanderplatz"
 jsonpath "$.properties.yard_hump" == null
 jsonpath "$.properties.wikidata" count == 1
 jsonpath "$.properties.wikidata[0]" == "Q698497"
+# Images are disabled unless Wikidata is configured
+jsonpath "$.images" count == 0
 jsonpath "$.properties.network" count == 1
 jsonpath "$.properties.network[0]" == "Verkehrsverbund Berlin-Brandenburg"
 jsonpath "$.properties.osm_id" count == 1
