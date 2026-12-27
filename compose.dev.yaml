@@ -1,0 +1,115 @@
+# Builds the images from source, and adds the test services. Use in addition to compose.yaml:
+#   docker compose -f compose.yaml -f compose.dev.yaml ...
+# or set COMPOSE_FILE=compose.yaml:compose.dev.yaml
+
+services:
+  db:
+    build:
+      context: .
+      dockerfile: db/Dockerfile
+    ports:
+      - '127.0.0.1:5432:5432'
+    networks:
+      - internal
+      - external
+
+  import:
+    build:
+      context: .
+      dockerfile: import/Dockerfile
+
+  import-test:
+    build:
+      context: .
+      dockerfile: import/Dockerfile
+      target: test
+    profiles:
+      - test
+
+  data:
+    image: openrailwaymap-data
+    build:
+      context: data
+    command:
+      - 'sleep'
+      - 'inf'
+    profiles:
+      - data
+
+  martin:
+    build:
+      context: .
+      dockerfile: martin.Dockerfile
+    develop:
+      watch:
+        - action: rebuild
+          path: martin
+        - action: rebuild
+          path: symbols
+
+  proxy:
+    build:
+      context: .
+      dockerfile: proxy.Dockerfile
+    environment:
+      NGINX_CACHE_TTL: '0'
+    develop:
+      watch:
+        - action: rebuild
+          path: proxy
+        - action: rebuild
+          path: features
+
+  proxy-test:
+    image: ghcr.io/orange-opensource/hurl:8.1.0@sha256:f8aed33658ba793ed53c5a5b2e57cadd9ec9322c8b56c550652c1f4cbaa241c5
+    depends_on:
+      proxy:
+        condition: service_healthy
+    volumes:
+      - ./proxy/test/proxy.hurl:/hurl/proxy.hurl
+    command: [
+      '--test',
+      '--verbose',
+      '--variable', 'base_url=http://proxy:8000',
+      '/hurl/proxy.hurl'
+    ]
+    networks:
+      - internal
+    profiles:
+      - test
+
+  api:
+    build:
+      context: .
+      dockerfile: api.Dockerfile
+    ports:
+      - '127.0.0.1:5000:5000'
+    develop:
+      watch:
+        - action: rebuild
+          path: api
+
+  api-test:
+    image: ghcr.io/orange-opensource/hurl:8.1.0@sha256:f8aed33658ba793ed53c5a5b2e57cadd9ec9322c8b56c550652c1f4cbaa241c5
+    depends_on:
+      api:
+        condition: service_healthy
+    volumes:
+      - ./api/test/api.hurl:/hurl/api.hurl
+    command: [
+      '--test',
+      '--verbose',
+      '--variable', 'base_url=http://api:5000/api',
+      '/hurl/api.hurl'
+    ]
+    networks:
+      - internal
+    profiles:
+      - test
+
+  feature-test:
+    build:
+      context: features
+      dockerfile: test/Dockerfile
+    profiles:
+      - test
