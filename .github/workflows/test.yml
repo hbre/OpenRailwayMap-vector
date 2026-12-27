@@ -2,13 +2,19 @@ name: Test
 
 on:
   workflow_dispatch: ~
-  push:
-    branches:
-      - master
   pull_request: ~
+  # Called for the default branch and version tags, see docker.yml
+  workflow_call: ~
+
+permissions:
+  contents: read
+  packages: read
+
+env:
+  COMPOSE_FILE: compose.yaml:compose.dev.yaml
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: test-${{ github.ref }}
   cancel-in-progress: ${{ github.ref_name != 'master' }}
 
 jobs:
@@ -50,6 +56,10 @@ jobs:
       - name: Build containers
         uses: docker/bake-action@v7
         with:
+          source: .
+          files: |
+            compose.yaml
+            compose.dev.yaml
           load: true
           targets: db,import,import-test,api,martin,proxy
           set: |
@@ -78,11 +88,11 @@ jobs:
         env:
           OSM2PGSQL_DATAFILE: berlin.osm.pbf
         run: |
-          docker compose run --rm --no-deps import import
+          docker compose run --rm --no-deps import init
+          # The data must not be imported again
+          docker compose run --rm --no-deps import init | grep 'already been imported'
 
       - name: Start API
-        env:
-          WIKIDATA_BASE_URL: http://localhost:6666
         run: |
           docker compose up --wait --no-deps api
 
@@ -115,11 +125,27 @@ jobs:
           path: preset.zip
           if-no-files-found: warn
 
-      - name: Run UI tests
+      - name: Run UI tests without external resources
         uses: cypress-io/github-action@v7
         with:
           working-directory: proxy/test/ui
           browser: firefox
+          spec: cypress/e2e/external-requests.cy.js
+
+      # The date selection requires OpenHistoricalMap. The URL does not exist, but is not external.
+      - name: Start proxy with historical data
+        env:
+          OPENHISTORICALMAP_URL: http://localhost:8000/openhistoricalmap/{z}/{x}/{y}.pbf
+        run: |
+          docker compose up --wait --no-deps proxy
+
+      - name: Run UI tests
+        uses: cypress-io/github-action@v7
+        with:
+          install: false
+          working-directory: proxy/test/ui
+          browser: firefox
+          spec: cypress/e2e/home.cy.js
 
       - name: Store screenshots
         uses: actions/upload-artifact@v6

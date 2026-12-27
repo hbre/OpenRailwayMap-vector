@@ -1,0 +1,194 @@
+# Tests, builds and publishes the images as ghcr.io/<owner>/openrailwaymap-<image>.
+# Pull requests are only tested, see test.yml.
+# Optional: with the repo variable DOCKERHUB_NAMESPACE (e.g. user) and the secrets
+# DOCKERHUB_USERNAME and DOCKERHUB_TOKEN, the merge job also pushes the same tags to Docker Hub.
+name: Docker images
+
+on:
+  push:
+    branches:
+      - master
+    tags:
+      - 'v*'
+  # Weekly rebuild of the default branch, so updates of the base images and packages reach the
+  # images even without a commit.
+  schedule:
+    - cron: '41 4 * * 1'
+  workflow_dispatch: ~
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  IMAGE_PREFIX: ghcr.io/${{ github.repository_owner }}/openrailwaymap
+
+jobs:
+  test:
+    name: Test
+    uses: ./.github/workflows/test.yml
+    permissions:
+      contents: read
+      packages: read
+
+  # Each platform builds natively on its own runner and pushes by digest only.
+  # The merge job puts both digests under the tags.
+  build:
+    name: Build ${{ matrix.image }} (${{ matrix.arch }})
+    needs: test
+    strategy:
+      matrix:
+        image: [db, import, martin, api, proxy]
+        arch: [amd64, arm64]
+        include:
+          - image: db
+            file: db/Dockerfile
+          - image: import
+            file: import/Dockerfile
+          - image: martin
+            file: martin.Dockerfile
+          - image: api
+            file: api.Dockerfile
+          - image: proxy
+            file: proxy.Dockerfile
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # The revision and source labels refer to the exact source code of the image (GPL-3.0)
+      - name: Image labels
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ env.IMAGE_PREFIX }}-${{ matrix.image }}
+          labels: |
+            org.opencontainers.image.title=openrailwaymap-${{ matrix.image }}
+            org.opencontainers.image.description=Unofficial, modified OpenRailwayMap image (${{ matrix.image }}) without external requests by default
+            org.opencontainers.image.licenses=GPL-3.0-or-later
+
+      - name: Get date
+        id: date
+        run: echo "date=$(date -u '+1.%Y%m%d-%Y-%m-%d')" >> "$GITHUB_OUTPUT"
+
+      - name: Build and push by digest
+        id: push
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ${{ matrix.file }}
+          platforms: linux/${{ matrix.arch }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: ${{ matrix.image == 'proxy' && format('PRESET_VERSION={0}', steps.date.outputs.date) || '' }}
+          outputs: type=image,name=${{ env.IMAGE_PREFIX }}-${{ matrix.image }},push-by-digest=true,name-canonical=true,push=true
+          # The weekly build skips the layer cache, or the cached packages would be kept
+          pull: true
+          no-cache: ${{ github.event_name == 'schedule' }}
+          cache-from: type=gha,scope=release-${{ matrix.image }}-${{ matrix.arch }}
+          cache-to: type=gha,scope=release-${{ matrix.image }}-${{ matrix.arch }},mode=max
+
+      - name: Export digest
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/digests"
+          touch "$RUNNER_TEMP/digests/${DIGEST#sha256:}"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: digest-${{ matrix.image }}-${{ matrix.arch }}
+          path: ${{ runner.temp }}/digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  merge:
+    name: Publish ${{ matrix.image }}
+    needs: build
+    strategy:
+      matrix:
+        image: [db, import, martin, api, proxy]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/openrailwaymap-${{ matrix.image }}
+      DOCKERHUB_IMAGE: ${{ vars.DOCKERHUB_NAMESPACE && format('{0}/openrailwaymap-{1}', vars.DOCKERHUB_NAMESPACE, matrix.image) || '' }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: ${{ runner.temp }}/digests
+          pattern: digest-${{ matrix.image }}-*
+          merge-multiple: true
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Log in to Docker Hub
+        if: env.DOCKERHUB_IMAGE != ''
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      # master -> :latest, tag v2026.12.0 -> :2026.12.0 and :2026.12, every build -> :sha-<short>.
+      # :latest follows master, not the newest version tag.
+      # Version tags use CalVer in SemVer form: v<year>.<month>.<n>, no leading zeros.
+      - name: Image tags
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          # An empty DOCKERHUB_IMAGE leaves only GHCR
+          images: |
+            ${{ env.IMAGE }}
+            ${{ env.DOCKERHUB_IMAGE }}
+          flavor: latest=false
+          tags: |
+            type=ref,event=branch,enable=${{ github.ref_name != github.event.repository.default_branch }}
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=sha
+
+      - name: Push tags to GHCR
+        working-directory: ${{ runner.temp }}/digests
+        run: |
+          # shellcheck disable=SC2046
+          docker buildx imagetools create \
+            $(jq -cr --arg p "$IMAGE:" '[.tags[] | select(startswith($p)) | "-t " + .] | join(" ")' <<< "$DOCKER_METADATA_OUTPUT_JSON") \
+            $(printf "$IMAGE@sha256:%s " *)
+
+      - name: Push tags to Docker Hub
+        if: env.DOCKERHUB_IMAGE != ''
+        working-directory: ${{ runner.temp }}/digests
+        run: |
+          # shellcheck disable=SC2046
+          docker buildx imagetools create \
+            $(jq -cr --arg p "$DOCKERHUB_IMAGE:" '[.tags[] | select(startswith($p)) | "-t " + .] | join(" ")' <<< "$DOCKER_METADATA_OUTPUT_JSON") \
+            $(printf "$IMAGE@sha256:%s " *)
+
+      - name: Inspect
+        run: docker buildx imagetools inspect "$IMAGE:${{ steps.meta.outputs.version }}"
