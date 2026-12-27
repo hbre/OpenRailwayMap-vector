@@ -101,6 +101,8 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           build-args: ${{ matrix.image == 'proxy' && format('PRESET_VERSION={0}', steps.date.outputs.date) || '' }}
           outputs: type=image,name=${{ env.IMAGE_PREFIX }}-${{ matrix.image }},push-by-digest=true,name-canonical=true,push=true
+          sbom: true
+          provenance: mode=max
           # The weekly build skips the layer cache, or the cached packages would be kept
           pull: true
           no-cache: ${{ github.event_name == 'schedule' }}
