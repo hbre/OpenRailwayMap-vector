@@ -9,7 +9,7 @@ RUN apt-get update \
 RUN mkdir -p /data/postgresql && chown postgres:postgres /data/postgresql
 USER postgres
 
-COPY COPYING NOTICE /licenses/
+COPY COPYING NOTICE licenses/SOURCES.md /licenses/
 COPY db/tune-postgis.sh /docker-entrypoint-initdb.d/tune-postgis.sh
 COPY db/operators.sql /docker-entrypoint-initdb.d/operators.sql
 COPY db/types.sql /docker-entrypoint-initdb.d/types.sql

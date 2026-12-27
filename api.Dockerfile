@@ -4,6 +4,10 @@ WORKDIR /build
 
 RUN npm install yaml@2.8.1
 
+FROM build-yaml AS build-licenses
+
+RUN apk add --no-cache spdx-licenses-text
+
 FROM build-yaml AS build-features
 
 RUN --mount=type=bind,source=api/features.mjs,target=features.mjs \
@@ -20,7 +24,11 @@ RUN apk add --no-cache \
         asyncpg \
         httpx
 
-COPY COPYING NOTICE /licenses/
+COPY COPYING NOTICE licenses/SOURCES.md /licenses/
+RUN --mount=type=bind,from=build-licenses,source=/usr/share/spdx/text,target=/tmp/spdx \
+  --mount=type=bind,source=licenses/alpine-licenses.sh,target=/tmp/alpine-licenses.sh \
+  /tmp/alpine-licenses.sh /tmp/spdx /licenses/alpine
+
 WORKDIR /app
 COPY --from=build-features /build/features.json static/features.json
 COPY api/openrailwaymap_api openrailwaymap_api

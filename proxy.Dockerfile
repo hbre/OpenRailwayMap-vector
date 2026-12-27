@@ -4,6 +4,10 @@ WORKDIR /build
 
 RUN npm install yaml@2.8.1
 
+FROM build-yaml AS build-licenses
+
+RUN apk add --no-cache spdx-licenses-text
+
 FROM build-yaml AS build-styles
 
 RUN --mount=type=bind,source=proxy/js/styles.mjs,target=styles.mjs \
@@ -52,9 +56,13 @@ FROM nginx:1-alpine@sha256:0563c36f94a6d3ec3584161b77859f740f7e20b4853f52c796a86
 
 COPY proxy/script/with-news-hash.sh /with-news-hash.sh
 COPY proxy/script/16-external-resources.envsh /docker-entrypoint.d/16-external-resources.envsh
-COPY COPYING NOTICE /licenses/
+COPY COPYING NOTICE licenses/SOURCES.md /licenses/
 COPY proxy/licenses /licenses/web
 COPY proxy/js/maplibre-gl-6.23.0/LICENSE.txt /licenses/web/maplibre-gl-LICENSE.txt
+RUN --mount=type=bind,from=build-licenses,source=/usr/share/spdx/text,target=/tmp/spdx \
+  --mount=type=bind,source=licenses/alpine-licenses.sh,target=/tmp/alpine-licenses.sh \
+  /tmp/alpine-licenses.sh /tmp/spdx /licenses/alpine
+
 COPY proxy/proxy.conf.template /etc/nginx/templates/proxy.conf.template
 COPY proxy/error /etc/nginx/internal/error
 COPY proxy/manifest.json /etc/nginx/public/manifest.json
