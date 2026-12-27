@@ -40,6 +40,13 @@ class FeatureAPI:
 
         images = []
 
+        # Images are only available if Wikidata is configured
+        if self.wikidata_api is None:
+            return {
+                'properties': catalog_data,
+                'images': images,
+            }
+
         if 'wikidata' in catalog_data and catalog_data['wikidata']:
             wikidata_ids = catalog_data['wikidata'] if type(catalog_data['wikidata']) == list else [catalog_data['wikidata']]
             for id in wikidata_ids:

@@ -25,6 +25,7 @@ COPY --from=build-features /build/features.json static/features.json
 COPY api/openrailwaymap_api openrailwaymap_api
 COPY api/api.py api.py
 
-HEALTHCHECK CMD ["curl", "--fail", "localhost:5000/api/status"]
+HEALTHCHECK --interval=5s --timeout=3s --start-period=30s \
+  CMD curl --fail --silent --noproxy '*' "localhost:$PORT/api/status"
 
 CMD ["ash", "-c", "fastapi run api.py --port \"$PORT\" --host \"$HOST\""]

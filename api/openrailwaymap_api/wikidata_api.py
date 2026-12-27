@@ -8,8 +8,9 @@ from fastapi.responses import RedirectResponse
 
 
 class WikidataAPI:
-    def __init__(self, http_client):
+    def __init__(self, http_client, thumbnail_base_url=None):
         self.http_client = http_client
+        self.thumbnail_base_url = thumbnail_base_url.rstrip('/') if thumbnail_base_url else None
 
     async def wikidata_image(self, *, id):
         file_name, error = await self.wikidata_image_file(id)
@@ -33,7 +34,7 @@ class WikidataAPI:
         sanitized_name = file_name.replace(' ', '_')
         name_hash = hashlib.md5(sanitized_name.encode()).hexdigest()
 
-        thumbnail_url = f"https://upload.wikimedia.org/wikipedia/commons/thumb/{name_hash[0:1]}/{name_hash[0:2]}/{sanitized_name}/330px-{sanitized_name}"
+        thumbnail_url = None if self.thumbnail_base_url is None else f"{self.thumbnail_base_url}/{name_hash[0:1]}/{name_hash[0:2]}/{sanitized_name}/330px-{sanitized_name}"
 
         view_url = f"{base_view_url}#/media/File:{sanitized_name}"
         attribution, license, license_url, image_description, width, height = await self.wikimedia_file_metadata(file_name)

@@ -20,9 +20,12 @@ from openrailwaymap_api.route_stops_api import RouteStopsAPI
 from openrailwaymap_api.feature_api import FeatureAPI
 
 DEFAULT_HTTP_HEADERS = {
-  'User-Agent': f'OpenRailwayMap API (https://openrailwaymap.app), httpx {httpx.__version__}, Python {sys.version}'
+  'User-Agent': f'OpenRailwayMap API (https://github.com/hbre/OpenRailwayMap-vector), httpx {httpx.__version__}, Python {sys.version}'
 }
-WIKIDATA_BASE_URL = os.environ.get('WIKIDATA_BASE_URL', 'https://www.wikidata.org')
+# External resources are disabled unless they are configured.
+# The HTTP client uses the proxy from the environment variables HTTP_PROXY, HTTPS_PROXY and NO_PROXY.
+WIKIDATA_BASE_URL = os.environ.get('WIKIDATA_BASE_URL') or None
+WIKIMEDIA_THUMBNAIL_URL = os.environ.get('WIKIMEDIA_THUMBNAIL_URL') or None
 
 logger = logging.getLogger(__name__)
 
@@ -43,13 +46,22 @@ async def lifespan(app):
         logger.info('Connected to database')
         app.state.database = pool
 
-        async with httpx.AsyncClient(timeout=3.0, headers=DEFAULT_HTTP_HEADERS, base_url=WIKIDATA_BASE_URL) as http_client:
-            logger.info('Created HTTP client')
-            app.state.http_client = http_client
+        if WIKIDATA_BASE_URL is None:
+            logger.info('Wikidata is not configured, images are disabled')
+            app.state.wikidata_api = None
 
             yield
 
-            app.state.http_client = None
+            app.state.database = None
+            return
+
+        async with httpx.AsyncClient(timeout=3.0, headers=DEFAULT_HTTP_HEADERS, base_url=WIKIDATA_BASE_URL) as http_client:
+            logger.info('Created HTTP client')
+            app.state.wikidata_api = WikidataAPI(http_client, WIKIMEDIA_THUMBNAIL_URL)
+
+            yield
+
+            app.state.wikidata_api = None
 
             logger.info('Closed HTTP client')
 
@@ -133,7 +145,7 @@ async def feature_source_layer(
         layer: str | None = None,
         lang: Annotated[str | None, Query()] = None,
 ):
-    api = FeatureAPI(app.state.database, WikidataAPI(app.state.http_client))
+    api = FeatureAPI(app.state.database, app.state.wikidata_api)
     response = await api(source=source, layer=layer, id=id, lang=lang)
 
     if response is None:
