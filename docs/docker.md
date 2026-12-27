@@ -16,7 +16,7 @@ The images are built for `linux/amd64` and `linux/arm64`:
 
 The same images are available on GHCR as `ghcr.io/hbre/openrailwaymap-<image>`.
 
-- `latest` follows the `master` branch and is rebuilt every Monday for updates of the base images.
+- `latest` follows the `main` branch and is rebuilt every Monday for updates of the base images.
 - `2026.12.0` and `2026.12` are releases. Set `ORM_VERSION` to pin a version.
 
 ## Quick start
@@ -25,8 +25,8 @@ Requires Docker with the Compose plugin.
 
 ```shell
 mkdir openrailwaymap && cd openrailwaymap
-curl -fLO https://raw.githubusercontent.com/hbre/OpenRailwayMap-vector/master/compose.yaml
-curl -fL -o .env https://raw.githubusercontent.com/hbre/OpenRailwayMap-vector/master/.env.example
+curl -fLO https://raw.githubusercontent.com/hbre/OpenRailwayMap-vector/main/compose.yaml
+curl -fL -o .env https://raw.githubusercontent.com/hbre/OpenRailwayMap-vector/main/.env.example
 mkdir data
 ```
 

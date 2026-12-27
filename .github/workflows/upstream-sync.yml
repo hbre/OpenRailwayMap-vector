@@ -1,6 +1,6 @@
-# Opens or updates a pull request that merges hiddewie/OpenRailwayMap-vector master into this repo's master,
+# Opens or updates a pull request that merges hiddewie/OpenRailwayMap-vector master into this repo's main,
 # so upstream changes can be reviewed before they land. If the merge conflicts, the job fails
-# and nothing is pushed: resolve it locally by merging upstream/master into master and pushing to
+# and nothing is pushed: resolve it locally by merging upstream/master into main and pushing to
 # the upstream-sync branch yourself, then the open PR picks it up.
 name: Upstream sync
 
@@ -45,15 +45,15 @@ jobs:
           git remote add upstream "$UPSTREAM_URL"
           git fetch upstream "$UPSTREAM_BRANCH"
 
-          if git merge-base --is-ancestor upstream/"$UPSTREAM_BRANCH" origin/master; then
+          if git merge-base --is-ancestor upstream/"$UPSTREAM_BRANCH" origin/main; then
             echo "Nothing new upstream."
             echo "changed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
-          git checkout -B "$SYNC_BRANCH" origin/master
+          git checkout -B "$SYNC_BRANCH" origin/main
           if ! git merge --no-edit upstream/"$UPSTREAM_BRANCH"; then
-            echo "::error::Merge of upstream/$UPSTREAM_BRANCH into master conflicts. Resolve it locally and push to $SYNC_BRANCH."
+            echo "::error::Merge of upstream/$UPSTREAM_BRANCH into main conflicts. Resolve it locally and push to $SYNC_BRANCH."
             git merge --abort
             exit 1
           fi
@@ -69,7 +69,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          body="Automatically generated. Merges upstream \`$UPSTREAM_URL\` branch \`$UPSTREAM_BRANCH\` into \`master\`.
+          body="Automatically generated. Merges upstream \`$UPSTREAM_URL\` branch \`$UPSTREAM_BRANCH\` into \`main\`.
 
           Review the commits and diff before merging. Merge with a merge commit (not squash), so the sync history stays visible."
 
@@ -78,7 +78,7 @@ jobs:
             echo "Pull request already open, branch updated."
           else
             gh pr create \
-              --base master \
+              --base main \
               --head "$SYNC_BRANCH" \
               --title "Sync upstream $UPSTREAM_BRANCH" \
               --body "$body"

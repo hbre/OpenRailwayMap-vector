@@ -7,7 +7,7 @@ name: Docker images
 on:
   push:
     branches:
-      - master
+      - main
     tags:
       - 'v*'
   # Weekly rebuild of the default branch, so updates of the base images and packages reach the
@@ -154,8 +154,8 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      # master -> :latest, tag v2026.12.0 -> :2026.12.0 and :2026.12, every build -> :sha-<short>.
-      # :latest follows master, not the newest version tag.
+      # main -> :latest, tag v2026.12.0 -> :2026.12.0 and :2026.12, every build -> :sha-<short>.
+      # :latest follows main, not the newest version tag.
       # Version tags use CalVer in SemVer form: v<year>.<month>.<n>, no leading zeros.
       - name: Image tags
         id: meta
