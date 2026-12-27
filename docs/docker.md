@@ -140,4 +140,6 @@ The web server listens on HTTP. To use HTTPS, put a reverse proxy in front of it
 
 The images are a modified, unofficial version of [OpenRailwayMap-vector](https://github.com/hiddewie/OpenRailwayMap-vector), licensed under the [GPL-3.0 or later](../COPYING). The license files are in `/licenses` of every image. The label `org.opencontainers.image.revision` contains the commit of the source code in [this repository](https://github.com/hbre/OpenRailwayMap-vector).
 
+The images also contain packages under other licenses. Every [release](https://github.com/hbre/OpenRailwayMap-vector/releases) has lists of the packages in each image, with their versions, licenses and source code locations. See [SOURCES.md](../licenses/SOURCES.md), also in `/licenses` of every image.
+
 The map data is available under the [Open Database License](https://www.openstreetmap.org/copyright). Keep the attribution visible.

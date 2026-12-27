@@ -86,6 +86,9 @@ jobs:
             org.opencontainers.image.title=openrailwaymap-${{ matrix.image }}
             org.opencontainers.image.description=Unofficial, modified OpenRailwayMap image (${{ matrix.image }}) without external requests by default
             org.opencontainers.image.licenses=GPL-3.0-or-later
+            org.opencontainers.image.vendor=${{ github.repository_owner }}
+            org.opencontainers.image.authors=https://github.com/${{ github.repository }}
+            org.opencontainers.image.documentation=https://github.com/${{ github.repository }}/blob/main/docs/docker.md
 
       - name: Get date
         id: date
@@ -99,6 +102,7 @@ jobs:
           file: ${{ matrix.file }}
           platforms: linux/${{ matrix.arch }}
           labels: ${{ steps.meta.outputs.labels }}
+          sbom: true
           build-args: ${{ matrix.image == 'proxy' && format('PRESET_VERSION={0}', steps.date.outputs.date) || '' }}
           outputs: type=image,name=${{ env.IMAGE_PREFIX }}-${{ matrix.image }},push-by-digest=true,name-canonical=true,push=true
           # The weekly build skips the layer cache, or the cached packages would be kept
