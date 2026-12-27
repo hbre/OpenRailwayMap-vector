@@ -19,8 +19,9 @@ from openrailwaymap_api.route_api import RouteAPI
 from openrailwaymap_api.route_stops_api import RouteStopsAPI
 from openrailwaymap_api.feature_api import FeatureAPI
 
+DEFAULT_USER_AGENT = f'OpenRailwayMap API (https://github.com/hbre/OpenRailwayMap-vector), httpx {httpx.__version__}, Python {sys.version}'
 DEFAULT_HTTP_HEADERS = {
-  'User-Agent': f'OpenRailwayMap API (https://github.com/hbre/OpenRailwayMap-vector), httpx {httpx.__version__}, Python {sys.version}'
+  'User-Agent': os.environ.get('WIKIDATA_USER_AGENT') or DEFAULT_USER_AGENT
 }
 # External resources are disabled unless they are configured.
 # The HTTP client uses the proxy from the environment variables HTTP_PROXY, HTTPS_PROXY and NO_PROXY.

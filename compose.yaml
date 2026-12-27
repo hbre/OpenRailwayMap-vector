@@ -83,6 +83,7 @@ services:
       POSTGRES_HOST: db
       POSTGRES_DB: gis
       WIKIDATA_BASE_URL: ${WIKIDATA_BASE_URL:-}
+      WIKIDATA_USER_AGENT: ${WIKIDATA_USER_AGENT:-}
       WIKIMEDIA_THUMBNAIL_URL: ${WIKIMEDIA_THUMBNAIL_URL:-}
     networks:
       - internal

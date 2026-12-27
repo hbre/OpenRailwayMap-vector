@@ -83,6 +83,7 @@ All variables are empty by default, which disables the resource and hides its se
 | `HILLSHADE_URL` | Browser | Elevation tiles compatible with [Mapterhorn](https://mapterhorn.com/) |
 | `OPENHISTORICALMAP_URL` | Browser | Tiles of [OpenHistoricalMap](https://www.openhistoricalmap.org/), enables the date selection |
 | `WIKIDATA_BASE_URL` | `api` container | Metadata of images. The IDs of viewed features are sent to this server |
+| `WIKIDATA_USER_AGENT` | | Identifies your instance to Wikidata, by default with a link to this project. [Wikimedia asks for contact information](https://foundation.wikimedia.org/wiki/Policy:Wikimedia_Foundation_User-Agent_Policy) |
 | `WIKIMEDIA_THUMBNAIL_URL` | Browser | Images of features, also requires `WIKIDATA_BASE_URL` |
 | `EXTERNAL_LINKS` | | `true` shows links and edit buttons for OpenStreetMap, Wikipedia and other websites |
 
