@@ -12,6 +12,65 @@ OSM2PGSQL_TIMESTAMP_FILE="${OSM2PGSQL_FILTERED_FILE}.timestamp"
 # For debugging, add --echo-queries
 PSQL="psql --dbname gis --variable ON_ERROR_STOP=on --pset pager=off"
 
+# Some tools only support lower case proxy variables
+if [[ -n "${HTTP_PROXY:-}" ]]; then export http_proxy="$HTTP_PROXY"; fi
+if [[ -n "${HTTPS_PROXY:-}" ]]; then export https_proxy="$HTTPS_PROXY"; fi
+if [[ -n "${NO_PROXY:-}" ]]; then export no_proxy="$NO_PROXY"; fi
+
+function download_data() {
+  if [[ -z "${OSM_DATA_URL:-}" ]]; then
+    echo "OSM_DATA_URL is not configured, not downloading any data."
+    exit 1
+  fi
+
+  echo " == Downloading $OSM_DATA_URL to $OSM2PGSQL_INPUT_FILE == "
+
+  # Only replace existing data after a successful download
+  curl \
+    --fail \
+    --location \
+    --proto '=http,https' \
+    --retry 3 \
+    --no-progress-meter \
+    --output "$OSM2PGSQL_INPUT_FILE.part" \
+    "$OSM_DATA_URL"
+  osmium fileinfo --input-format pbf "$OSM2PGSQL_INPUT_FILE.part"
+  mv "$OSM2PGSQL_INPUT_FILE.part" "$OSM2PGSQL_INPUT_FILE"
+
+  # The filtered data is based on the previous data
+  rm -f "$OSM2PGSQL_FILTERED_FILE" "$OSM2PGSQL_TIMESTAMP_FILE"
+}
+
+function wait_for_database() {
+  for _ in {1..60}; do
+    if pg_isready --quiet --dbname gis; then
+      return
+    fi
+    sleep 1
+  done
+  echo "The database is not available, aborting."
+  exit 1
+}
+
+function mark_import_started() {
+  $PSQL -c "drop table if exists openrailwaymap_import_completed;"
+}
+
+function mark_import_completed() {
+  $PSQL -c "create table openrailwaymap_import_completed as select now() as completed_at;"
+}
+
+function import_all() {
+  filter_data
+  mark_import_started
+  import_db
+  reduce_data
+  transform_data
+  create_update_functions_views
+  mark_import_completed
+  print_summary
+}
+
 function filter_data() {
   if [[ ! -f "$OSM2PGSQL_FILTERED_FILE" ]]; then
     echo " == Filtering data from $OSM2PGSQL_INPUT_FILE to $OSM2PGSQL_FILTERED_FILE == "
@@ -169,14 +228,38 @@ function print_summary() {
 }
 
 case "$1" in
+init)
+
+  # Import data only once, such that restarting the services does not import the data again
+  # A failing query aborts the script, to never overwrite existing data by accident
+  wait_for_database
+  import_completed="$($PSQL --quiet --tuples-only --no-align -c '\timing off' -c "select to_regclass('public.openrailwaymap_import_completed') is not null")"
+  if [[ "$import_completed" == "t" ]]; then
+    echo "Data has already been imported. Use the command 'import' to import the data again."
+    exit 0
+  fi
+
+  if [[ ! -f "$OSM2PGSQL_INPUT_FILE" ]] && [[ ! -f "$OSM2PGSQL_FILTERED_FILE" ]]; then
+    if [[ -z "${OSM_DATA_URL:-}" ]]; then
+      echo "No data found. Store an OpenStreetMap data file as $OSM2PGSQL_INPUT_FILE, or configure OSM_DATA_URL."
+      exit 1
+    fi
+    download_data
+  fi
+
+  import_all
+
+  ;;
+
+download)
+
+  download_data
+
+  ;;
+
 import)
 
-  filter_data
-  import_db
-  reduce_data
-  transform_data
-  create_update_functions_views
-  print_summary
+  import_all
 
   ;;
 
@@ -203,7 +286,7 @@ filter)
 
 *)
 
-  echo "Invalid argument '$1'. Supported: import, update, refresh, filter"
+  echo "Invalid argument '$1'. Supported: init, download, import, update, refresh, filter"
   exit 1
 
   ;;
