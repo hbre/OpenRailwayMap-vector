@@ -1,7 +1,7 @@
 services:
   db:
     build:
-      context: db
+      dockerfile: db/Dockerfile
     ports:
       - '5432:5432'
     shm_size: 1g

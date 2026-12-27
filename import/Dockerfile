@@ -80,6 +80,7 @@ RUN apt-get update \
 RUN mkdir -p /openrailwaymap
 WORKDIR /openrailwaymap
 
+COPY COPYING NOTICE /licenses/
 COPY import/sql sql
 COPY import/docker-startup.sh import/osm2pgsql-openrailwaymap.lua import/openrailwaymap.lua import/debug_tools.lua import/osmium-tags-filter ./
 

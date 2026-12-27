@@ -20,6 +20,7 @@ RUN apk add --no-cache \
         asyncpg \
         httpx
 
+COPY COPYING NOTICE /licenses/
 WORKDIR /app
 COPY --from=build-features /build/features.json static/features.json
 COPY api/openrailwaymap_api openrailwaymap_api

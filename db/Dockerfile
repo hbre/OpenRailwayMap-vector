@@ -6,10 +6,11 @@ USER root
 RUN mkdir -p /data/postgresql && chown postgres:postgres /data/postgresql
 USER postgres
 
-COPY tune-postgis.sh /docker-entrypoint-initdb.d/tune-postgis.sh
-COPY operators.sql /docker-entrypoint-initdb.d/operators.sql
-COPY types.sql /docker-entrypoint-initdb.d/types.sql
-COPY extensions.sql /docker-entrypoint-initdb.d/extensions.sql
+COPY COPYING NOTICE /licenses/
+COPY db/tune-postgis.sh /docker-entrypoint-initdb.d/tune-postgis.sh
+COPY db/operators.sql /docker-entrypoint-initdb.d/operators.sql
+COPY db/types.sql /docker-entrypoint-initdb.d/types.sql
+COPY db/extensions.sql /docker-entrypoint-initdb.d/extensions.sql
 
 HEALTHCHECK --interval=5s --timeout=5s --retries=3 --start-period=1m --start-interval=1s \
   CMD ["psql", "-h", "127.0.0.1", "-U", "postgres", "-d", "gis", "-c", "SELECT st_buffer(ST_SetSRID('POINT(0 0)'::GEOMETRY, 4326), 1)"]

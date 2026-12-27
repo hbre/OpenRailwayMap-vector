@@ -2,5 +2,6 @@ FROM ghcr.io/maplibre/martin:1.16.1@sha256:59902019bf9038926ff0c71174237d6852e64
 
 COPY martin /config
 COPY symbols /symbols
+COPY COPYING NOTICE /licenses/
 
 CMD ["--config", "/config/configuration.yml", "--sprite", "/symbols"]
