@@ -171,10 +171,12 @@ function create_update_functions_views() {
   $PSQL -f sql/api_milestone_functions.sql
 
   # YAML data
-  echo " - Signal features - "
-  $PSQL -f sql/signal_features.sql
   echo " - Operators - "
   $PSQL -f sql/operators.sql
+  echo " - Diagnostics - "
+  $PSQL -f sql/diagnostics.sql
+  echo " - Signal features - "
+  $PSQL -f sql/signal_features.sql
 
   # Post processing
   echo " - Linking views - "
@@ -204,6 +206,8 @@ function refresh_materialized_views() {
   echo " == Updating materialized views == "
   echo " - Operators - "
   $PSQL -f sql/update_operators.sql
+  echo " - Diagnostics - "
+  $PSQL -f sql/update_diagnostics.sql
   echo " - Signal features - "
   $PSQL -f sql/update_signal_features.sql
   echo " - Linking views - "
