@@ -195,3 +195,6 @@ HTTP 200
 
 GET {{base_url}}/font/NotoSans-Italic.ttf
 HTTP 200
+
+GET {{base_url}}/robots.txt
+HTTP 200
