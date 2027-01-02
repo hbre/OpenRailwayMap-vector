@@ -65,6 +65,7 @@ RUN --mount=type=bind,from=build-licenses,source=/usr/share/spdx/text,target=/tm
 
 COPY proxy/proxy.conf.template /etc/nginx/templates/proxy.conf.template
 COPY proxy/error /etc/nginx/internal/error
+COPY proxy/robots.txt /etc/nginx/public/robots.txt
 COPY proxy/manifest.json /etc/nginx/public/manifest.json
 COPY proxy/index.html /etc/nginx/public/index.html
 COPY proxy/news.html /etc/nginx/public/news.html
